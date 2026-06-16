@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VirtuTeach – Choose a Topic</title>
+  <meta name="description" content="Select a topic to study with your chosen VirtuTeach AI tutor.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="vt-body">
+
+  <!-- ── Header ── -->
+  <header class="vt-header">
+    <div class="vt-brand">
+      <a href="index.html" class="vt-back-link">
+        <i class="fas fa-chevron-left"></i> Back
+      </a>
+    </div>
+    <div class="vt-tutor-pill" id="tutorPill">
+      <i class="fas fa-user-graduate"></i>
+      <span id="selectedTutorName">–</span>
+    </div>
+  </header>
+
+  <!-- ── Hero ── -->
+  <section class="vt-hero vt-hero-sm">
+    <h1 class="vt-hero-title">Choose a <span class="vt-gradient-text">Topic</span></h1>
+    <p class="vt-hero-subtitle">Select what you'd like to learn today. Your tutor will deliver a personalised lesson.
+    </p>
+  </section>
+
+  <!-- ── Topic Grid ── -->
+  <main class="vt-topic-container" id="topicGrid">
+
+    <div class="vt-topic-card" data-topic="Artificial Intelligence">
+      <input type="radio" name="topicSelection" id="topic-ai" value="Artificial Intelligence" class="vt-topic-radio">
+      <label for="topic-ai" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-robot"></i></div>
+        <h3>Artificial Intelligence</h3>
+        <p class="vt-topic-desc">Explore the fundamental concepts, history, and real-world applications of AI.</p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+    <div class="vt-topic-card" data-topic="Ethics in AI">
+      <input type="radio" name="topicSelection" id="topic-ethics" value="Ethics in AI" class="vt-topic-radio">
+      <label for="topic-ethics" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-balance-scale"></i></div>
+        <h3>Ethics in AI</h3>
+        <p class="vt-topic-desc">Understand the moral implications and societal impact of Artificial Intelligence.</p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+    <div class="vt-topic-card" data-topic="Machine Learning">
+      <input type="radio" name="topicSelection" id="topic-ml" value="Machine Learning" class="vt-topic-radio">
+      <label for="topic-ml" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-chart-line"></i></div>
+        <h3>Machine Learning</h3>
+        <p class="vt-topic-desc">Learn how machines learn from data, covering supervised and unsupervised techniques.
+        </p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+    <div class="vt-topic-card" data-topic="Deep Learning">
+      <input type="radio" name="topicSelection" id="topic-dl" value="Deep Learning" class="vt-topic-radio">
+      <label for="topic-dl" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-network-wired"></i></div>
+        <h3>Deep Learning</h3>
+        <p class="vt-topic-desc">Dive into neural networks, layers, and how deep models power modern AI.</p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+    <div class="vt-topic-card" data-topic="Natural Language Processing">
+      <input type="radio" name="topicSelection" id="topic-nlp" value="Natural Language Processing"
+        class="vt-topic-radio">
+      <label for="topic-nlp" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-language"></i></div>
+        <h3>Natural Language Processing</h3>
+        <p class="vt-topic-desc">Discover how AI understands and generates human language.</p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+    <div class="vt-topic-card" data-topic="Computer Vision">
+      <input type="radio" name="topicSelection" id="topic-cv" value="Computer Vision" class="vt-topic-radio">
+      <label for="topic-cv" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-eye"></i></div>
+        <h3>Computer Vision</h3>
+        <p class="vt-topic-desc">Explore how AI perceives and interprets visual information from the world.</p>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+
+  </main>
+
+  <div class="vt-upload-container">
+    <!-- ── NEW: Custom PDF Upload ── -->
+    <div class="vt-topic-card" data-topic="Custom PDF">
+      <input type="radio" name="topicSelection" id="topic-pdf" value="Custom PDF" class="vt-topic-radio">
+      <label for="topic-pdf" class="vt-topic-label">
+        <div class="vt-topic-icon"><i class="fas fa-file-pdf"></i></div>
+        <h3>Upload Custom PDF</h3>
+        <p class="vt-topic-desc">Upload your own PDF document to generate a customised lesson.</p>
+        <input type="file" id="pdfUpload" accept=".pdf" style="margin-top: 10px; font-size: 0.9em; width: 100%; display: none;" />
+        <div class="vt-btn vt-btn-sm" id="triggerPdfUpload" style="margin-top: 10px; font-size: 0.8em; text-align: center; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2);">Choose File</div>
+        <div id="pdfUploadStatus" style="font-size: 0.8em; margin-top: 5px; color: #a78bfa;"></div>
+        <div class="vt-radio-custom"></div>
+      </label>
+    </div>
+  </div>
+
+  <!-- ── Continue button ── -->
+  <div class="vt-continue-row">
+    <button id="continueBtn" class="vt-btn vt-continue-btn" disabled>
+      <i class="fas fa-arrow-right"></i> Start Learning
+    </button>
+  </div>
+
+  <script src="js/topicSelect.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VirtuTeach – AI Tutoring Platform</title>
+  <meta name="description"
+    content="VirtuTeach: choose your AI tutor Leo or Luna and learn through voice-powered interactive sessions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="vt-body">
+
+  <!-- ── Floating particles background ── -->
+  <div class="vt-particles" id="particles"></div>
+
+  <!-- ── Header ── -->
+  <header class="vt-header">
+    <div class="vt-brand">
+      <div class="vt-logo-icon"><i class="fas fa-graduation-cap"></i></div>
+      <span class="vt-logo-text">VirtuTeach</span>
+    </div>
+    <nav class="vt-nav">
+      
+    </nav>
+  </header>
+
+  <!-- ── Hero ── -->
+  <section class="vt-hero">
+    <div class="vt-hero-badge"><i class="fas fa-robot"></i> AI-Powered Learning</div>
+    <h1 class="vt-hero-title">Choose Your<br><span class="vt-gradient-text">Ideal Tutor</span></h1>
+    <p class="vt-hero-subtitle">Pick the teaching style that works best for you. Both tutors use your actual course
+      material and speak to you in their own cloned voice.</p>
+  </section>
+
+  <!-- ── Tutor Cards ── -->
+  <main class="vt-tutor-container">
+
+    <!-- Luna Card -->
+    <div class="vt-tutor-card vt-card-luna" id="cardLuna">
+      <div class="vt-card-glow vt-glow-luna"></div>
+      <div class="vt-card-inner">
+        <div class="vt-avatar-ring vt-ring-luna">
+          <img src="assets/avatars/luna.png" alt="Luna – Fun & Jolly Tutor" class="vt-avatar-img">
+        </div>
+        <div class="vt-tutor-tag vt-tag-luna"><i class="fas fa-star"></i> Fun &amp; Jolly</div>
+        <h2 class="vt-tutor-name">Luna</h2>
+        <p class="vt-tutor-desc">Explains concepts using real-life analogies, stories, and a warm conversational style.
+          Perfect if you want learning to feel like a friendly chat!</p>
+        <ul class="vt-tutor-traits">
+          <li><i class="fas fa-check-circle"></i> Relatable examples</li>
+          <li><i class="fas fa-check-circle"></i> Encouraging tone</li>
+          <li><i class="fas fa-check-circle"></i> Creative analogies</li>
+        </ul>
+        <button class="vt-btn vt-select-btn vt-btn-luna" onclick="selectTutor('Luna')">
+          <i class="fas fa-user-graduate"></i> Select Luna
+        </button>
+      </div>
+    </div>
+
+    <!-- Leo Card -->
+    <div class="vt-tutor-card vt-card-leo" id="cardLeo">
+      <div class="vt-card-glow vt-glow-leo"></div>
+      <div class="vt-card-inner">
+        <div class="vt-avatar-ring vt-ring-leo">
+          <img src="assets/avatars/leo.png" alt="Leo – Logical & Analytical Tutor" class="vt-avatar-img">
+        </div>
+        <div class="vt-tutor-tag vt-tag-leo"><i class="fas fa-brain"></i> Logical &amp; Analytical</div>
+        <h2 class="vt-tutor-name">Leo</h2>
+        <p class="vt-tutor-desc">Breaks down every topic into clear, step-by-step structured reasoning. Perfect if you
+          prefer precise and well-organized explanations.</p>
+        <ul class="vt-tutor-traits">
+          <li><i class="fas fa-check-circle"></i> Step-by-step logic</li>
+          <li><i class="fas fa-check-circle"></i> Precise language</li>
+          <li><i class="fas fa-check-circle"></i> Structured answers</li>
+        </ul>
+        <button class="vt-btn vt-select-btn vt-btn-leo" onclick="selectTutor('Leo')">
+          <i class="fas fa-user-graduate"></i> Select Leo
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── Features strip ── -->
+  <section class="vt-features">
+    <div class="vt-feature-item">
+      <i class="fas fa-microphone-alt"></i>
+      <span>Cloned Voice Replies</span>
+    </div>
+    <div class="vt-feature-divider"></div>
+    <div class="vt-feature-item">
+      <i class="fas fa-cube"></i>
+      <span>3D Avatar Lip-Sync</span>
+    </div>
+    <div class="vt-feature-divider"></div>
+    <div class="vt-feature-item">
+      <i class="fas fa-comments"></i>
+      <span>Live Chatbot QnA</span>
+    </div>
+    <div class="vt-feature-divider"></div>
+    <div class="vt-feature-item">
+      <i class="fas fa-book-open"></i>
+      <span>RAG-Powered Knowledge</span>
+    </div>
+  </section>
+
+  <script src="js/tutorSelect.js"></script>
+  <script>
+    // Simple floating particles
+    const container = document.getElementById('particles');
+    for (let i = 0; i < 30; i++) {
+      const p = document.createElement('div');
+      p.className = 'vt-particle';
+      p.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${2 + Math.random() * 4}px;height:${2 + Math.random() * 4}px;animation-delay:${Math.random() * 8}s;animation-duration:${6 + Math.random() * 8}s`;
+      container.appendChild(p);
+    }
+  </script>
+</body>
+
+</html>

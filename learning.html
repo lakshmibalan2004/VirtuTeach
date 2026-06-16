@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VirtuTeach – Learning Session</title>
+  <meta name="description" content="VirtuTeach interactive AI tutor learning session with 3D avatar and voice chatbot.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Socket.IO -->
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+
+  <!-- Three.js via importmap -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+
+<body class="vt-body ls-body">
+
+  <!-- ── Enter Session Overlay (For Audio Autoplay) ── -->
+  <div id="startOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(13, 17, 23, 0.95); z-index: 9999; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+    <h2 style="color:white; margin-bottom: 20px; font-family: 'Outfit', sans-serif; font-size: 2rem;">Your AI Tutor is Ready</h2>
+    <p style="color: #94a3b8; margin-bottom: 30px; font-size: 1.1rem;">Click below so we can enable audio and start.</p>
+    <button id="enterSessionBtn" class="vt-btn" style="padding: 15px 40px; font-size: 1.2rem; border-radius: 30px;">
+      <i class="fas fa-headphones"></i> Enter Session
+    </button>
+  </div>
+  <header class="vt-header ls-header">
+    <div class="vt-brand">
+      <a href="topics.html" class="vt-back-link">
+        <i class="fas fa-chevron-left"></i> Back
+      </a>
+      <span class="ls-topic-badge" id="topicBadge">Loading…</span>
+    </div>
+    <div class="ls-tutor-info">
+      <div class="ls-tutor-avatar-sm" id="tutorAvatarSm"></div>
+      <span class="ls-tutor-name-badge" id="tutorBadge">–</span>
+    </div>
+  </header>
+
+  <!-- ── Main two-panel layout ── -->
+  <main class="ls-main">
+
+    <!-- LEFT: Avatar + controls -->
+    <section class="ls-left-panel">
+
+      <!-- 3D Avatar -->
+      <div id="avatar-container" class="ls-avatar-container">
+        <div class="ls-avatar-loader" id="avatarLoader">
+          <div class="ls-spinner"></div>
+          <p>Loading avatar…</p>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="ls-status-bar" id="statusBar">
+        <span class="ls-status-dot" id="statusDot"></span>
+        <span id="statusText">Ready</span>
+      </div>
+
+      <!-- Start Lesson button -->
+      <div class="ls-controls">
+        <button id="lessonBtn" class="vt-btn ls-lesson-btn">
+          <i class="fas fa-play"></i> Start Lesson
+        </button>
+        <button id="pauseAudioBtn" class="vt-btn ls-lesson-btn" style="display:none; margin-left:10px; background-color: #f39c12;">
+          <i class="fas fa-pause"></i> Pause Audio
+        </button>
+        <button id="resumeAudioBtn" class="vt-btn ls-lesson-btn" style="display:none; margin-left:10px; background-color: #27ae60;">
+          <i class="fas fa-play"></i> Resume Audio
+        </button>
+      </div>
+
+      <!-- Lesson Transcript -->
+      <div class="ls-transcript-wrapper" id="transcriptWrapper" style="display:none;">
+        <h3 class="ls-section-title"><i class="fas fa-scroll"></i> Lesson Transcript</h3>
+        <div class="ls-transcript" id="transcriptBox"></div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT: Chatbot panel -->
+    <section class="ls-right-panel">
+      <div class="ls-chat-header">
+        <i class="fas fa-comment-dots"></i>
+        <span>Ask Your Tutor</span>
+        <span class="ls-chat-subtitle">Type a question – your tutor replies by voice!</span>
+      </div>
+
+      <!-- Chat message list -->
+      <div class="ls-chat-messages" id="chatMessages">
+        <div class="ls-chat-welcome" id="chatWelcome">
+          <div class="ls-welcome-icon"><i class="fas fa-graduation-cap"></i></div>
+          <p>Start a lesson or ask me anything about the topic!</p>
+        </div>
+      </div>
+
+      <!-- Input row -->
+      <div class="ls-chat-input-row">
+        <button id="micBtn" class="vt-btn ls-chat-send-btn" title="Voice Input" style="margin-right: 5px; background: #666; width: 40px; border-radius: 5px; cursor: pointer;">
+          <i class="fas fa-microphone"></i>
+        </button>
+        <input type="text" id="doubtInput" class="ls-chat-input" placeholder="Type your question..." autocomplete="off">
+        <button id="doubtBtn" class="vt-btn ls-chat-send-btn" title="Send">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- ════════════════════════════════════════
+     SOCKET + WEB AUDIO CONTROL
+     ════════════════════════════════════════ -->
+  <script>
+    window.isSpeaking = false;
+
+    const tutor = localStorage.getItem("selectedTutor") || "Luna";
+    const topic = localStorage.getItem("selectedTopic") || "Artificial Intelligence";
+    const isCustomPdf = localStorage.getItem("isCustomPdf") === "true";
+
+    // ── Set header info ──
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("tutorBadge").textContent = tutor;
+      document.getElementById("topicBadge").textContent = topic;
+      const sm = document.getElementById("tutorAvatarSm");
+      if (sm) {
+        sm.style.backgroundImage = `url('assets/avatars/${tutor.toLowerCase()}.png')`;
+      }
+    });
+
+    // ══════════════════════════════════════════════════════════════
+    //  AUDIO PLAYBACK  — plain <audio> element, NO Web Audio routing
+    //  LIP SYNC DATA   — separate fetch + decodeAudioData to build an
+    //                    amplitude envelope; indexed by currentTime.
+    //  Keeping these two pipelines separate means a broken AudioContext
+    //  can never silence the speakers.
+    // ══════════════════════════════════════════════════════════════
+    let _curAudio = null;   // currently playing <audio> element
+    let _onEndCb = null;   // completion callback
+    let _decodeCtx = null;   // AudioContext used ONLY for decodeAudioData (no playback)
+
+    // Lazy-create a decode-only AudioContext (needs user gesture on some browsers)
+    function _getDecodeCtx() {
+      if (!_decodeCtx) {
+        _decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (_decodeCtx.state === 'suspended') _decodeCtx.resume();
+      return _decodeCtx;
+    }
+
+    /**
+     * Fetch the audio file, decode it, and compute a normalised RMS
+     * amplitude envelope at 30 ms resolution.
+     * Returns Float32Array (0..1 per frame) or null on failure.
+     */
+    async function _buildEnvelope(url) {
+      try {
+        const resp = await fetch(url);
+        const buf = await resp.arrayBuffer();
+        const ctx = _getDecodeCtx();
+        const audio = await ctx.decodeAudioData(buf);
+
+        const data = audio.getChannelData(0);
+        const sr = audio.sampleRate;
+        const frmLen = Math.floor(sr * 0.03);   // 30 ms per frame
+        const numFrms = Math.ceil(data.length / frmLen);
+        const env = new Float32Array(numFrms);
+        let maxRms = 0;
+
+        for (let f = 0; f < numFrms; f++) {
+          let sum = 0;
+          const s0 = f * frmLen;
+          const s1 = Math.min(s0 + frmLen, data.length);
+          for (let i = s0; i < s1; i++) sum += data[i] * data[i];
+          const rms = Math.sqrt(sum / (s1 - s0));
+          env[f] = rms;
+          if (rms > maxRms) maxRms = rms;
+        }
+        // Normalise 0 → 1
+        if (maxRms > 0) for (let f = 0; f < numFrms; f++) env[f] /= maxRms;
+
+        console.log(`[LipSync] Envelope ready: ${numFrms} frames, maxRMS=${maxRms.toFixed(4)}`);
+        return env;
+      } catch (e) {
+        console.warn('[LipSync] Envelope build failed (lip sync disabled):', e.message);
+        return null;
+      }
+    }
+
+    // Warm-up AudioContext on the first user gesture
+    function unlockAudio() {
+      _getDecodeCtx();
+      console.log('[Audio] unlockAudio — decode context state:', _decodeCtx.state);
+    }
+
+    function playAudio(url, onEnd) {
+      // ── Stop anything currently playing ──
+      if (_curAudio) {
+        _curAudio.pause();
+        _curAudio.src = '';
+        _curAudio = null;
+      }
+      window.isSpeaking = false;
+      window.__lipEnvelope = null;   // clear previous envelope
+      window.__lipAudioEl = null;
+      _onEndCb = onEnd || null;
+
+      // ── Start building the lip-sync envelope in the background ──
+      // This runs concurrently with audio playback; as soon as the audio
+      // starts the envelope is usually ready (or arrives within ~200 ms).
+      _buildEnvelope(url).then(env => { window.__lipEnvelope = env; });
+
+      // Store the spoken text for grapheme mapping
+      window.__spokenText = window._pendingSpokenText || "";
+
+      // ── Play audio via a plain <audio> element ──
+      // No Web Audio graph involved → maximum browser compatibility.
+      const audio = new Audio(url);
+      audio.volume = 1.0;
+      _curAudio = audio;
+      window.__lipAudioEl = audio;
+
+      audio.addEventListener('playing', () => {
+        window.isSpeaking = true;
+        console.log('[Audio] ▶ Playing:', url);
+      });
+      audio.addEventListener('ended', () => {
+        window.isSpeaking = false;
+        window.__lipAudioEl = null;
+        if (window.setMouthOpen) window.setMouthOpen(0);
+        console.log('[Audio] ■ Ended');
+        _curAudio = null;
+        const cb = _onEndCb; _onEndCb = null;
+        if (cb) cb();
+      });
+      audio.addEventListener('error', () => {
+        console.error('[Audio] ✗ Error code:', audio.error && audio.error.code);
+        window.isSpeaking = false;
+        window.__lipAudioEl = null;
+        _curAudio = null;
+        const cb = _onEndCb; _onEndCb = null;
+        if (cb) cb();
+      });
+
+      audio.play().catch(err => {
+        console.error('[Audio] play() blocked:', err.message);
+        window.isSpeaking = false;
+        window.__lipAudioEl = null;
+        _curAudio = null;
+        const cb = _onEndCb; _onEndCb = null;
+        if (cb) cb();
+      });
+    }
+
+    // ── UI helpers ──
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const lessonBtn = document.getElementById("lessonBtn");
+    const doubtBtn = document.getElementById("doubtBtn");
+    const doubtInput = document.getElementById("doubtInput");
+
+    function setStatus(state, text) {
+      statusDot.className = "ls-status-dot ls-dot-" + state;
+      statusText.textContent = text;
+    }
+    function setButtons(disabled) {
+      lessonBtn.disabled = disabled;
+      doubtBtn.disabled = disabled;
+      doubtInput.disabled = disabled;
+    }
+
+    // ── Chat bubble helpers ──
+    function addBubble(text, sender, tutorName) {
+      const welcome = document.getElementById("chatWelcome");
+      if (welcome) welcome.remove();
+
+      const msgs = document.getElementById("chatMessages");
+      const wrap = document.createElement("div");
+      wrap.className = `ls-bubble-wrap ls-bubble-${sender}`;
+
+      if (sender === "tutor") {
+        wrap.innerHTML = `
+        <div class="ls-bubble-avatar" style="background-image:url('assets/avatars/${(tutorName || tutor).toLowerCase()}.png')"></div>
+        <div class="ls-bubble ls-bubble-tutor">
+          <span class="ls-bubble-name">${tutorName || tutor}</span>
+          <p>${text}</p>
+          <span class="ls-bubble-icon"><i class="fas fa-volume-up"></i> Playing…</span>
+        </div>`;
+      } else {
+        wrap.innerHTML = `
+        <div class="ls-bubble ls-bubble-user">
+          <p>${text}</p>
+        </div>
+        <div class="ls-bubble-avatar ls-bubble-user-icon"><i class="fas fa-user"></i></div>`;
+      }
+
+      msgs.appendChild(wrap);
+      msgs.scrollTop = msgs.scrollHeight;
+      return wrap;
+    }
+
+    function finishBubble(wrap) {
+      const icon = wrap.querySelector(".ls-bubble-icon");
+      if (icon) icon.innerHTML = '<i class="fas fa-check-circle"></i> Done';
+    }
+
+    // ── Socket.IO ──
+    const socket = io("http://localhost:5000");
+
+    // ── Greeting state (outside DOMContentLoaded so socket events register
+    //    immediately — the 'connect' event fires before DOMContentLoaded) ──
+    let _sessionEntered = false;
+    let _pendingGreeting = null;
+
+    function _playGreeting(data) {
+      setStatus("speaking", `${data.tutor || tutor} is greeting you…`);
+      window._pendingSpokenText = data.text;
+      const bubble = addBubble(data.text, "tutor", data.tutor);
+      playAudio(data.audio, () => {
+        setStatus("ready", "Ready");
+        setButtons(false);
+        finishBubble(bubble);
+      });
+    }
+
+    // 'connect' fires immediately when the socket connects — must be registered
+    // here (outside DOMContentLoaded) so it is never missed.
+    socket.on("connect", () => {
+      console.log("[Greeting] Socket connected — requesting greeting…");
+      socket.emit("request_greeting", { tutor });
+    });
+
+    socket.on("greeting_audio", (data) => {
+      if (!_sessionEntered) {
+        console.log("[Greeting] Audio ready — buffering until Enter Session.");
+        _pendingGreeting = data;
+        const overlayP = document.querySelector("#startOverlay p");
+        if (overlayP) overlayP.textContent = "✅ Tutor is ready! Click below to hear a greeting.";
+      } else {
+        console.log("[Greeting] Session already active — playing immediately.");
+        _playGreeting(data);
+      }
+    });
+
+    // ── Audio chunk queue ──
+    // Chunks arrive one-by-one as TTS finishes each 2-sentence piece.
+    // We enqueue and play sequentially so audio starts within ~10s.
+    let _chunkQueue = [];
+    let _chunkPlaying = false;
+    window._isPaused = false;
+
+    function _enqueueChunk(audioUrl, text, tutor, isLast) {
+      _chunkQueue.push({ audioUrl, text, tutor, isLast });
+      if (!_chunkPlaying && !window._isPaused) _playNextChunk();
+    }
+
+    function _playNextChunk() {
+      if (_chunkQueue.length === 0) { _chunkPlaying = false; return; }
+      if (window._isPaused) { _chunkPlaying = false; return; }
+      
+      _chunkPlaying = true;
+      const { audioUrl, text, tutor, isLast } = _chunkQueue.shift();
+      window._pendingSpokenText = text;
+      
+      const btnPause = document.getElementById("pauseAudioBtn");
+      if (btnPause) btnPause.style.display = "inline-flex";
+
+      playAudio(audioUrl, () => {
+        if (isLast) {
+          setStatus("ready", "Ready");
+          setButtons(false);
+          const pb = document.getElementById("pauseAudioBtn");
+          const rb = document.getElementById("resumeAudioBtn");
+          if (pb) pb.style.display = "none";
+          if (rb) rb.style.display = "none";
+        }
+        _playNextChunk();
+      });
+    }
+
+    // Server -> full lesson text (arrives right after AI generates, before any TTS)
+    socket.on("lesson_text", (data) => {
+      const tw = document.getElementById("transcriptWrapper");
+      const tb = document.getElementById("transcriptBox");
+      if (data.text) { tb.textContent = data.text; tw.style.display = "block"; }
+      if (!window._lessonBubble) {
+        window._lessonBubble = addBubble(data.text, "tutor", data.tutor);
+      }
+    });
+
+    // Server -> Lesson audio chunk
+    socket.on("tutor_response", (data) => {
+      setStatus("speaking", "Playing lesson...");
+      if (!window._lessonBubble) {
+        const tw = document.getElementById("transcriptWrapper");
+        const tb = document.getElementById("transcriptBox");
+        if (data.text) { tb.textContent = data.text; tw.style.display = "block"; }
+        window._lessonBubble = addBubble(data.text, "tutor", data.tutor);
+      }
+      if (data.is_last && window._lessonBubble) {
+        finishBubble(window._lessonBubble);
+        window._lessonBubble = null;
+      }
+      _enqueueChunk(data.audio, data.text, data.tutor, data.is_last);
+    });
+
+    // Server -> Doubt audio chunk
+    socket.on("doubt_audio", (data) => {
+      setStatus("speaking", "Playing answer...");
+      if (data.chunk === 0) {
+        window._doubtBubble = addBubble(data.text, "tutor", data.tutor);
+      } else if (data.is_last && window._doubtBubble) {
+        finishBubble(window._doubtBubble);
+        window._doubtBubble = null;
+      }
+      _enqueueChunk(data.audio, data.text, data.tutor, data.is_last);
+    });
+
+    socket.on("lesson_status", (data) => {
+      if (data.status !== "done") {
+        setStatus("loading", data.message || "Generating...");
+      }
+    });
+
+    socket.on("lesson_error", (data) => {
+      setStatus("error", "Error: " + data.message);
+      setButtons(false);
+      console.error("[Socket] Error:", data.message);
+    });
+
+
+    document.addEventListener("DOMContentLoaded", () => {
+
+      // Lesson button
+      lessonBtn.addEventListener("click", () => {
+        unlockAudio();
+        setButtons(true);
+        setStatus("loading", "Generating lesson...");
+        // Clear any previous chunk queue and bubble state
+        _chunkQueue = [];
+        _chunkPlaying = false;
+        window._lessonBubble = null;
+        window._isPaused = false;
+        document.getElementById("pauseAudioBtn").style.display = "none";
+        document.getElementById("resumeAudioBtn").style.display = "none";
+        socket.emit("request_lesson", { topic, tutor, isCustomPdf });
+      });
+
+      // Pause Audio
+      document.getElementById("pauseAudioBtn").addEventListener("click", () => {
+        window._isPaused = true;
+        if (_curAudio && !_curAudio.paused) {
+          _curAudio.pause();
+        }
+        document.getElementById("pauseAudioBtn").style.display = "none";
+        document.getElementById("resumeAudioBtn").style.display = "inline-flex";
+        setStatus("ready", "Paused");
+      });
+
+      // Resume Audio
+      document.getElementById("resumeAudioBtn").addEventListener("click", () => {
+        window._isPaused = false;
+        document.getElementById("pauseAudioBtn").style.display = "inline-flex";
+        document.getElementById("resumeAudioBtn").style.display = "none";
+        setStatus("speaking", "Playing...");
+        if (_curAudio && _curAudio.paused) {
+          _curAudio.play();
+        } else if (!_chunkPlaying) {
+          _playNextChunk();
+        }
+      });
+
+      // Doubt / chat send
+      function sendDoubt() {
+        const q = doubtInput.value.trim();
+        if (!q) return;
+        unlockAudio();
+        addBubble(q, "user");
+        doubtInput.value = "";
+        setButtons(true);
+        setStatus("loading", "Thinking...");
+        // Cancel any queued lesson chunks so doubt audio plays immediately
+        _chunkQueue = [];
+        _chunkPlaying = false;
+        window._doubtBubble = null;
+        window._isPaused = false;
+        document.getElementById("pauseAudioBtn").style.display = "none";
+        document.getElementById("resumeAudioBtn").style.display = "none";
+        socket.emit("ask_doubt", { question: q, tutor, topic, isCustomPdf });
+      }
+
+      doubtBtn.addEventListener("click", sendDoubt);
+      doubtInput.addEventListener("keydown", e => { if (e.key === "Enter") sendDoubt(); });
+
+      // Voice Input / Speech Recognition
+      const micBtn = document.getElementById("micBtn");
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = true; // Show text as we speak
+        
+        let isRecording = false;
+
+        micBtn.addEventListener("click", () => {
+          if (isRecording) {
+            recognition.stop();
+          } else {
+            doubtInput.value = ""; // Clear on fresh start
+            recognition.start();
+          }
+        });
+
+        recognition.onstart = () => {
+          isRecording = true;
+          micBtn.style.background = "#e74c3c"; // Red when recording
+          micBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+          doubtInput.placeholder = "Listening...";
+        };
+
+        recognition.onresult = (event) => {
+          let interimTranscript = '';
+          let finalTranscript = '';
+          for (let i = event.resultIndex; i < event.results.length; ++i) {
+            if (event.results[i].isFinal) {
+              finalTranscript += event.results[i][0].transcript;
+            } else {
+              interimTranscript += event.results[i][0].transcript;
+            }
+          }
+          if (finalTranscript) doubtInput.value = finalTranscript;
+          else if (interimTranscript) doubtInput.value = interimTranscript;
+        };
+
+        recognition.onspeechend = () => { recognition.stop(); };
+
+        recognition.onend = () => {
+          isRecording = false;
+          micBtn.style.background = "#666"; // Restore color
+          micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+          doubtInput.placeholder = "Type your question...";
+        };
+
+        recognition.onerror = (e) => {
+          console.error('[Speech] Error:', e.error);
+          isRecording = false;
+          micBtn.style.background = "#666";
+          micBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+          doubtInput.placeholder = "Type your question...";
+        };
+      } else {
+        micBtn.style.display = "none";
+        console.warn("Speech Recognition API not supported in this browser.");
+      }
+
+      // Enter Session button — needs DOM to be ready
+      document.getElementById("enterSessionBtn").addEventListener("click", () => {
+        document.getElementById("startOverlay").style.display = "none";
+        unlockAudio();  // register user gesture so audio.play() is allowed
+        _sessionEntered = true;
+
+        if (_pendingGreeting) {
+          console.log("[Greeting] Playing buffered greeting now.");
+          _playGreeting(_pendingGreeting);
+          _pendingGreeting = null;
+        } else {
+          setStatus("loading", "Preparing tutor…");
+        }
+      });
+
+    });
+  </script>
+
+
+  <!-- ════════════════════════════════════════
+     THREE.JS AVATAR MODULE
+     ════════════════════════════════════════ -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const avatarTutor = localStorage.getItem("selectedTutor") || "Luna";
+
+    let scene, camera, renderer, mixer;
+    let blinkMeshes = [];        // Mesh(es) containing eyeBlink morphs
+    let jawMeshes = [];          // ALL meshes that have a jaw morph (applied simultaneously)
+    let jawBone = null;          // jaw bone fallback
+    let jawRestX = 0;
+    let jawMorphName = null;     // the morph name shared across jawMeshes
+    let leftUpperArm, rightUpperArm;
+    let blinkTimer = 2 + Math.random() * 2;
+    const clock = new THREE.Clock();
+
+    function init() {
+      const container = document.getElementById("avatar-container");
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0d1117);
+      scene.fog = new THREE.FogExp2(0x0d1117, 0.07);
+
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 1.55, 1.35);
+      camera.lookAt(0, 1.5, 0);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const key = new THREE.DirectionalLight(0xfff3e0, 1.5);
+      key.position.set(1.5, 3, 2.5); key.castShadow = true;
+      scene.add(key);
+      const fill = new THREE.DirectionalLight(0xcce0ff, 0.5);
+      fill.position.set(-2, 1, 1); scene.add(fill);
+      const rim = new THREE.PointLight(avatarTutor === "Luna" ? 0xa78bfa : 0x60a5fa, 0.6, 6);
+      rim.position.set(0, 2, -2); scene.add(rim);
+
+      // Load avatar
+      const loader = new GLTFLoader();
+      loader.load(
+        `assets/avatars/${avatarTutor.toLowerCase()}.glb`,
+        (gltf) => {
+          const model = gltf.scene;
+          model.scale.set(2.2, 2.2, 2.2);
+          model.position.set(0, avatarTutor === "Leo" ? -2.15 : -1.8, 0);
+          // ── Jaw bone & morph detection ──
+          const JAW_BONE_NAMES = ["jaw", "Jaw", "JAW", "mixamorigJaw",
+            "CC_Base_JawRoot", "JawRoot", "NeckLower", "chin", "Chin"];
+          const JAW_MORPHS = ["mouthOpen", "jawOpen", "Mouth_Open",
+            "mouth_open", "MouthOpen", "viseme_O", "viseme_aa", "aa"];
+
+          model.traverse((node) => {
+            if (node.isMesh) {
+              node.castShadow = true;
+              node.receiveShadow = true;
+
+              if (node.morphTargetDictionary) {
+                // Collect ALL meshes that have blink morphs (Eyes and Head)
+                if (node.morphTargetDictionary['eyeBlinkLeft'] !== undefined ||
+                  node.morphTargetDictionary['eyeBlinkRight'] !== undefined) {
+                  blinkMeshes.push(node);
+                  console.log("[Avatar] ✅ Blink mesh collected:", node.name);
+                }
+
+                // Collect EVERY mesh that has a jaw morph (RPM spreads it across all meshes)
+                for (const m of JAW_MORPHS) {
+                  if (node.morphTargetDictionary[m] !== undefined) {
+                    jawMeshes.push({ mesh: node, idx: node.morphTargetDictionary[m] });
+                    if (!jawMorphName) jawMorphName = m;
+                    console.log("[Avatar] ✅ Jaw mesh collected:", node.name, "morph:", m);
+                  }
+                }
+              }
+            }
+            if (node.isBone || node.isObject3D) {
+              if (node.name.includes("LeftUpperArm")) leftUpperArm = node;
+              if (node.name.includes("RightUpperArm")) rightUpperArm = node;
+              if (!jawBone && JAW_BONE_NAMES.some(n => node.name === n ||
+                node.name.toLowerCase() === n.toLowerCase())) {
+                jawBone = node;
+                jawRestX = node.rotation.x;
+                console.log("[Avatar] ✅ Jaw bone found:", node.name);
+              }
+            }
+          });
+          console.log("[Avatar] jawMeshes:", jawMeshes.length, "| jawMorphName:", jawMorphName);
+          if (!jawBone && jawMeshes.length === 0) {
+            console.warn("[Avatar] ⚠ No jaw driver found — listing all bones:");
+            model.traverse(n => { if (n.isBone) console.log(" bone:", n.name); });
+          }
+          // NOTE: We intentionally do NOT play the GLB idle animation because
+          // it resets morphTargetInfluences every frame and breaks lip sync.
+          // The idle head sway is handled manually in animate().
+          scene.add(model);
+          const loaderEl = document.getElementById("avatarLoader");
+          if (loaderEl) loaderEl.style.display = "none";
+        },
+        null,
+        (err) => {
+          console.error("Avatar load error:", err);
+          const loaderEl = document.getElementById("avatarLoader");
+          if (loaderEl) loaderEl.innerHTML = "<p style='color:#f87171'>Failed to load avatar.</p>";
+        }
+      );
+
+      animate();
+
+      window.addEventListener("resize", () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+    }
+
+    // ── Grapheme-to-Viseme Mapping (Oculus subset) ──
+    const VISEME_MAP = {
+      'a': 'viseme_aa', 'e': 'viseme_E', 'i': 'viseme_I',
+      'o': 'viseme_O', 'u': 'viseme_U',
+      'p': 'viseme_PP', 'b': 'viseme_PP', 'm': 'viseme_PP',
+      'f': 'viseme_FF', 'v': 'viseme_FF',
+      't': 'viseme_DD', 'd': 'viseme_DD', 's': 'viseme_SS',
+      'z': 'viseme_SS', 'c': 'viseme_SS', 'k': 'viseme_kk',
+      'g': 'viseme_kk', 'r': 'viseme_RR', 'l': 'viseme_nn',
+      'n': 'viseme_nn', 'w': 'viseme_O', 'q': 'viseme_O',
+      'y': 'viseme_I', 'h': 'viseme_aa', 'j': 'viseme_CH',
+      'x': 'viseme_kk'
+    };
+
+    // Smooth blending targets for ALL visemes
+    let currentVisemeTargets = {};
+    const ALL_VISEMES = Object.values(VISEME_MAP);
+    ALL_VISEMES.push("mouthOpen"); // Include generic open
+
+    // ── Global bridge: applies jaw open to ALL matching meshes + bone ──
+    window.setMouthOpen = function (value, activeViseme = null) {
+      // Build smoothed targets for all known visemes
+      for (const v of ALL_VISEMES) {
+        let targetIntensity = (v === activeViseme || (!activeViseme && v === "mouthOpen")) ? value : 0;
+
+        // Initialize if empty
+        if (currentVisemeTargets[v] === undefined) currentVisemeTargets[v] = 0;
+
+        // Smooth transition (faster attack, slower decay)
+        let rate = targetIntensity > currentVisemeTargets[v] ? 0.7 : 0.35;
+        currentVisemeTargets[v] += (targetIntensity - currentVisemeTargets[v]) * rate;
+      }
+
+      // 1. Fallback to bones if no meshes
+      if (jawBone) {
+        jawBone.rotation.x = jawRestX + currentVisemeTargets["mouthOpen"] * 0.25;
+      }
+
+      // 2. Apply to Meshes
+      for (const entry of jawMeshes) {
+        const dict = entry.mesh.morphTargetDictionary;
+        if (!dict) continue;
+
+        let appliedSpecificViseme = false;
+        for (const [viseme, intensity] of Object.entries(currentVisemeTargets)) {
+          // Find morph target index for specific viseme
+          const idx = dict[viseme];
+
+          if (idx !== undefined && viseme !== "mouthOpen") {
+            entry.mesh.morphTargetInfluences[idx] = intensity;
+            if (intensity > 0.05) appliedSpecificViseme = true;
+          }
+        }
+
+        // IMPORTANT FALLBACK:
+        // Always apply the generic mouth open value (calculated in targets["mouthOpen"])
+        // to the primary mesh morph target if no specific viseme is strong enough.
+        // This guarantees the mouth moves.
+        if (!appliedSpecificViseme && entry.idx !== undefined) {
+          entry.mesh.morphTargetInfluences[entry.idx] = currentVisemeTargets["mouthOpen"];
+        } else if (appliedSpecificViseme && entry.idx !== undefined) {
+          // Ensure generic mouth open doesn't conflict
+          entry.mesh.morphTargetInfluences[entry.idx] = 0;
+        }
+      }
+    };
+
+    // ── Lip-sync state (persists across animate() calls) ──
+    let smoothedMouth = 0;   // exponentially smoothed mouth-open value 0..1
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      const time = clock.elapsedTime;
+      if (mixer) mixer.update(delta);
+
+      if (leftUpperArm && rightUpperArm) {
+        leftUpperArm.rotation.set(0, 0, 1.55);
+        rightUpperArm.rotation.set(0, 0, -1.55);
+      }
+
+      if (blinkMeshes.length > 0) {
+        // ── Synchronized Blink ──
+        blinkTimer -= delta;
+        const blinkVal = (blinkTimer < 0 && blinkTimer > -0.15) ? 1 : 0;
+
+        for (const mesh of blinkMeshes) {
+          const dict = mesh.morphTargetDictionary;
+          if (dict['eyeBlinkLeft'] !== undefined) mesh.morphTargetInfluences[dict['eyeBlinkLeft']] = blinkVal;
+          if (dict['eyeBlinkRight'] !== undefined) mesh.morphTargetInfluences[dict['eyeBlinkRight']] = blinkVal;
+        }
+
+        if (blinkTimer < -0.15) {
+          blinkTimer = 2.5 + Math.random() * 4;
+        }
+      }
+
+      const env = window.__lipEnvelope;
+      const audioEl = window.__lipAudioEl;
+
+      // --- PRECISION ALIGNMENT & GRAPHEME MAPPING ---
+      // Only move the mouth if:
+      // 1. Audio is actively playing (not paused, not ended)
+      // 2. Audio has actually started (currentTime > 0)
+      // 3. We have a valid amplitude envelope
+      let activeViseme = null;
+
+      if (window.isSpeaking && env && audioEl && !audioEl.paused && audioEl.currentTime > 0) {
+        const idx = Math.min(Math.floor(audioEl.currentTime / 0.03), env.length - 1);
+        const raw = idx >= 0 ? env[idx] : 0;
+
+        // Apply sensitivity and floor
+        // --- INCREASED SENSITIVITY ---
+        const sensitivity = 2.2;  // Significantly boosted to open the mouth much wider
+        const floor = 0.1;        // Raised the minimum floor so the mouth doesn't fully close mid-sentence
+        let target = Math.min(1.0, (raw * sensitivity) + floor);
+
+        const jitter = (Math.random() - 0.5) * 0.08;
+        const finalTarget = Math.min(1.0, Math.max(0, target + jitter));
+
+        // Get spoken text to determine current grapheme
+        const textToSync = window.__spokenText || "";
+        let charIdx = 0;
+        if (textToSync.length > 0 && audioEl.duration > 0) {
+          const progress = audioEl.currentTime / audioEl.duration;
+          // Roughly guess the current character being spoken
+          charIdx = Math.floor(progress * textToSync.length);
+          if (charIdx >= 0 && charIdx < textToSync.length) {
+            const char = textToSync[charIdx].toLowerCase();
+            activeViseme = VISEME_MAP[char] || "mouthOpen";
+          }
+        } else {
+          activeViseme = "mouthOpen";
+        }
+
+        // Use a very responsive attack (0.7) for sync, and medium decay (0.2)
+        smoothedMouth += (finalTarget - smoothedMouth) * 0.7;
+
+        // Debug logging (throttle to ~every 10th frame)
+        if (Math.random() < 0.1) {
+          console.log(`[LIPSYNC] Time: ${audioEl.currentTime.toFixed(2)}, Char: ${textToSync[charIdx] || ''}, Viseme: ${activeViseme}, Target: ${target.toFixed(2)}`);
+        }
+      } else {
+        // No audio playing or envelope not ready -> mouth strictly CLOSED
+        smoothedMouth += (0 - smoothedMouth) * 0.25;
+      }
+
+      if (window.setMouthOpen) window.setMouthOpen(smoothedMouth, activeViseme);
+
+      // ── Idle head sway ──
+      const headNode = blinkMeshes.find(m => m.name.toLowerCase().includes("head")) || (blinkMeshes[0] ? blinkMeshes[0] : null);
+      if (headNode && headNode.parent) {
+        headNode.parent.rotation.y = Math.sin(time * 0.4) * 0.04;
+        headNode.parent.rotation.x = Math.sin(time * 0.3) * 0.015;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    init();
+  </script>
+
+</body>
+
+</html>
